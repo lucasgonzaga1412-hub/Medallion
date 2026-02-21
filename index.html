@@ -1,0 +1,1119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Medallion">
+<meta name="theme-color" content="#08090f">
+<title>Medallion — AI Investor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#08090f; --s1:#0d0e17; --s2:#13141f; --s3:#1a1b28; --s4:#222336;
+  --b1:rgba(255,255,255,0.06); --b2:rgba(255,255,255,0.10); --b3:rgba(255,255,255,0.17);
+  --gold:#b8975a; --gold-lt:#d4b278; --gold-d:rgba(184,151,90,0.10); --gold-g:rgba(184,151,90,0.18);
+  --green:#34d399; --red:#f87171; --amber:#fbbf24; --blue:#60a5fa;
+  --t1:#e8e9f0; --t2:#9899b0; --t3:#585970;
+  --sat:env(safe-area-inset-top,0px); --sab:env(safe-area-inset-bottom,0px);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{background:var(--bg);overflow-x:hidden}
+body{
+  font-family:'Inter',-apple-system,sans-serif;
+  color:var(--t1);background:var(--bg);
+  min-height:100svh;-webkit-font-smoothing:antialiased;overflow-x:hidden;
+}
+button{font-family:inherit;cursor:pointer}
+input,textarea,select{font-family:inherit}
+
+/* Noise texture overlay */
+body::after{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:9999;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)' opacity='0.018'/%3E%3C/svg%3E");
+  opacity:1;
+}
+
+/* Ambient glows */
+.glow{position:fixed;pointer-events:none;z-index:0;border-radius:50%;filter:blur(100px)}
+.glow-1{width:55vw;height:55vw;top:-15%;left:-15%;background:radial-gradient(circle,rgba(184,151,90,0.045),transparent 70%);animation:gf 22s ease-in-out infinite alternate}
+.glow-2{width:40vw;height:40vw;bottom:-12%;right:-8%;background:radial-gradient(circle,rgba(96,165,250,0.03),transparent 70%);animation:gf 28s ease-in-out infinite alternate-reverse}
+@keyframes gf{to{transform:translate(40px,30px)}}
+
+/* ── HEADER ────────────────────── */
+#header{
+  position:sticky;top:0;z-index:500;
+  padding-top:var(--sat);
+  background:rgba(8,9,15,0.88);
+  backdrop-filter:saturate(1.8) blur(24px);
+  -webkit-backdrop-filter:saturate(1.8) blur(24px);
+  border-bottom:1px solid var(--b1);
+}
+.header-inner{display:flex;align-items:center;justify-content:space-between;padding:13px 20px}
+.wordmark{display:flex;align-items:center;gap:11px}
+.wm-icon{
+  width:33px;height:33px;border-radius:8px;flex-shrink:0;
+  background:linear-gradient(145deg,#1c1408,#6b4e1a);
+  border:1px solid rgba(184,151,90,0.42);
+  box-shadow:0 0 0 1px rgba(0,0,0,0.5),0 4px 12px rgba(184,151,90,0.10);
+  display:grid;place-items:center;
+  font-size:14px;font-weight:700;color:var(--gold-lt);
+}
+.wm-name{font-size:14px;font-weight:600;letter-spacing:0.01em;color:var(--t1);line-height:1.2}
+.wm-sub{font-size:10px;color:var(--t3);margin-top:1px;letter-spacing:0.03em}
+.status-badge{
+  display:flex;align-items:center;gap:6px;
+  padding:5px 12px;border-radius:20px;
+  background:var(--gold-d);border:1px solid rgba(184,151,90,0.15);
+  font-size:10px;font-weight:500;letter-spacing:0.07em;color:var(--gold);
+}
+.status-dot{width:6px;height:6px;border-radius:50%;background:var(--gold);box-shadow:0 0 6px var(--gold);animation:sdp 2.4s ease-in-out infinite}
+@keyframes sdp{0%,100%{opacity:1}50%{opacity:.2}}
+
+/* ── NAV ───────────────────────── */
+.nav-bar{display:flex;gap:1px;padding:4px 14px 10px;overflow-x:auto;scrollbar-width:none}
+.nav-bar::-webkit-scrollbar{display:none}
+.nav-btn{
+  flex-shrink:0;border:none;background:none;
+  padding:6px 14px;border-radius:8px;
+  font-size:11px;font-weight:500;letter-spacing:0.01em;
+  color:var(--t3);transition:color .15s,background .15s;white-space:nowrap;
+}
+.nav-btn.active{background:var(--s3);color:var(--t1)}
+.nav-btn:hover:not(.active){color:var(--t2)}
+
+/* ── MAIN ──────────────────────── */
+#main{
+  position:relative;z-index:1;
+  max-width:860px;margin:0 auto;
+  padding:22px 16px calc(var(--sab) + 36px);
+}
+.view{display:none}
+.view.active{display:block;animation:vin .22s ease-out}
+@keyframes vin{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── SURFACES ─────────────────── */
+.card{
+  background:var(--s1);border:1px solid var(--b1);
+  border-radius:16px;padding:20px;
+  position:relative;overflow:hidden;
+}
+.card.accent::before{
+  content:'';position:absolute;top:0;left:10%;right:10%;height:1px;
+  background:linear-gradient(90deg,transparent,var(--gold),transparent);opacity:.5;
+}
+.card.accent-blue::before{
+  content:'';position:absolute;top:0;left:10%;right:10%;height:1px;
+  background:linear-gradient(90deg,transparent,var(--blue),transparent);opacity:.4;
+}
+.stat-card{background:var(--s1);border:1px solid var(--b1);border-radius:14px;padding:16px}
+.stat-label{font-size:10px;font-weight:500;color:var(--t3);letter-spacing:.04em;margin-bottom:8px}
+.stat-value{font-size:22px;font-weight:700;letter-spacing:-.02em;line-height:1}
+.stat-sub{font-size:10px;color:var(--t2);margin-top:5px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:380px){.g3{grid-template-columns:1fr 1fr}}
+
+/* ── FORM ─────────────────────── */
+.field-label{
+  font-size:10px;font-weight:600;letter-spacing:.06em;
+  text-transform:uppercase;color:var(--t3);margin-bottom:6px;
+  display:block;
+}
+.input{
+  width:100%;padding:11px 14px;
+  background:var(--s2);border:1px solid var(--b2);border-radius:10px;
+  color:var(--t1);font-size:13px;outline:none;
+  transition:border-color .15s,box-shadow .15s;
+}
+.input:focus{border-color:rgba(184,151,90,.4);box-shadow:0 0 0 3px rgba(184,151,90,.06)}
+.input::placeholder{color:var(--t3)}
+.input.mono{font-family:'SF Mono','Fira Code',monospace;letter-spacing:.04em}
+.input.upper{text-transform:uppercase}
+textarea.input{resize:none;min-height:70px;line-height:1.55}
+.input-row{display:flex;gap:8px}
+.input-row .input{flex:1}
+
+/* ── BUTTONS ──────────────────── */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  border:none;border-radius:10px;cursor:pointer;
+  font-size:13px;font-weight:600;letter-spacing:.01em;
+  padding:12px 20px;transition:all .15s;white-space:nowrap;
+}
+.btn-primary{
+  background:linear-gradient(135deg,#6b4510,#b8975a);
+  color:#06040a;width:100%;
+  box-shadow:0 1px 0 rgba(255,255,255,.07) inset,0 4px 16px rgba(184,151,90,.14);
+}
+.btn-primary:hover:not(:disabled){box-shadow:0 1px 0 rgba(255,255,255,.07) inset,0 6px 24px rgba(184,151,90,.24);transform:translateY(-1px)}
+.btn-primary:active{transform:translateY(0)}
+.btn-primary:disabled{opacity:.35;pointer-events:none}
+.btn-secondary{background:var(--s2);border:1px solid var(--b2);color:var(--t2);padding:8px 14px;font-size:11px;font-weight:500}
+.btn-secondary:hover{border-color:var(--b3);color:var(--t1)}
+.btn-ghost{background:none;border:1px solid var(--b2);color:var(--t3);padding:6px 12px;font-size:10px;font-weight:500;border-radius:8px}
+.btn-ghost:hover{color:var(--t2);border-color:var(--b3)}
+.btn-green{
+  background:linear-gradient(135deg,#064020,#1a8050);
+  color:#e8fff4;width:100%;
+  box-shadow:0 4px 16px rgba(52,211,153,.10);
+}
+.btn-green:hover:not(:disabled){box-shadow:0 6px 24px rgba(52,211,153,.18);transform:translateY(-1px)}
+.btn-green:disabled{opacity:.35;pointer-events:none}
+
+/* ── CHIPS ────────────────────── */
+.chip-group{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.chip{
+  padding:6px 13px;border-radius:20px;
+  font-size:11px;font-weight:500;cursor:pointer;
+  border:1px solid var(--b2);background:var(--s2);color:var(--t2);
+  transition:all .12s;
+}
+.chip.active{background:var(--gold-d);border-color:rgba(184,151,90,.3);color:var(--gold-lt)}
+.chip:hover:not(.active){border-color:var(--b3);color:var(--t1)}
+
+/* ── TAGS ─────────────────────── */
+.tag{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:5px;font-size:10px;font-weight:500;letter-spacing:.03em}
+.tag-gold{background:var(--gold-d);color:var(--gold-lt);border:1px solid rgba(184,151,90,.2)}
+.tag-green{background:rgba(52,211,153,.1);color:var(--green);border:1px solid rgba(52,211,153,.2)}
+.tag-red{background:rgba(248,113,113,.1);color:var(--red);border:1px solid rgba(248,113,113,.2)}
+.tag-blue{background:rgba(96,165,250,.1);color:var(--blue);border:1px solid rgba(96,165,250,.2)}
+.tag-amber{background:rgba(251,191,36,.1);color:var(--amber);border:1px solid rgba(251,191,36,.2)}
+.tag-dim{background:var(--s3);color:var(--t3)}
+
+/* ── VERDICTS ─────────────────── */
+.verdict{display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:7px;font-size:11px;font-weight:700;letter-spacing:.05em}
+.verdict-buy{background:rgba(52,211,153,.12);border:1px solid rgba(52,211,153,.25);color:var(--green)}
+.verdict-sell{background:rgba(248,113,113,.12);border:1px solid rgba(248,113,113,.25);color:var(--red)}
+.verdict-hold{background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.25);color:var(--amber)}
+.verdict-watch{background:rgba(96,165,250,.12);border:1px solid rgba(96,165,250,.25);color:var(--blue)}
+.conviction{display:inline-flex;align-items:center;padding:3px 8px;border-radius:5px;font-size:9px;font-weight:700;letter-spacing:.07em}
+.cv-high{background:rgba(52,211,153,.10);color:var(--green)}
+.cv-med{background:rgba(251,191,36,.10);color:var(--amber)}
+.cv-low{background:rgba(248,113,113,.10);color:var(--red)}
+
+/* ── AI OUTPUT ────────────────── */
+.ai-output{font-family:'Instrument Serif',Georgia,serif;font-size:17px;line-height:1.78;color:var(--t1)}
+.ai-output p{margin-bottom:10px}
+.ai-output p:last-child{margin-bottom:0}
+.ai-output h3{
+  font-family:'Inter',sans-serif;font-size:10px;font-weight:600;
+  letter-spacing:.12em;text-transform:uppercase;color:var(--gold);
+  margin:20px 0 8px;padding-bottom:6px;border-bottom:1px solid var(--gold-d);
+}
+.ai-output .bullet{
+  padding-left:14px;border-left:2px solid var(--gold-d);
+  color:var(--t2);font-size:15px;margin:6px 0;
+}
+
+/* ── THINKING ─────────────────── */
+.thinking{display:flex;align-items:center;gap:10px;font-size:11px;font-weight:500;letter-spacing:.05em;color:var(--t3)}
+.tdots{display:flex;gap:4px;align-items:center}
+.tdots span{width:4px;height:4px;border-radius:50%;background:var(--gold);animation:td 1.2s ease-in-out infinite}
+.tdots span:nth-child(2){animation-delay:.2s}
+.tdots span:nth-child(3){animation-delay:.4s}
+@keyframes td{0%,100%{opacity:.2;transform:scale(.8)}50%{opacity:1;transform:scale(1.2)}}
+
+/* ── AGENT LOG ────────────────── */
+.agent-log{background:var(--s2);border:1px solid var(--b1);border-radius:12px;padding:4px;margin-bottom:14px}
+.agent-step{display:flex;align-items:flex-start;gap:12px;padding:10px 12px;border-radius:8px;transition:all .3s}
+.agent-step.done{background:rgba(184,151,90,.04)}
+.step-num{
+  width:20px;height:20px;border-radius:50%;flex-shrink:0;
+  background:var(--s4);border:1px solid var(--b2);
+  display:grid;place-items:center;
+  font-size:9px;font-weight:700;color:var(--t3);margin-top:1px;
+  transition:all .3s;
+}
+.agent-step.done .step-num{background:var(--gold-d);border-color:rgba(184,151,90,.3);color:var(--gold)}
+.step-name{font-size:11px;font-weight:600;color:var(--t3);margin-bottom:1px;transition:color .3s}
+.agent-step.done .step-name{color:var(--t1)}
+.step-detail{font-size:10px;color:var(--t3)}
+
+/* ── PORTFOLIO CARD ───────────── */
+.portfolio-card{background:var(--s1);border:1px solid var(--b1);border-radius:16px;overflow:hidden;margin-bottom:12px;transition:border-color .2s}
+.portfolio-card:hover{border-color:var(--b2)}
+.pc-header{padding:18px 20px 14px;border-bottom:1px solid var(--b1)}
+.pc-name{font-size:15px;font-weight:600;color:var(--t1);margin-bottom:4px}
+.pc-meta{font-size:10px;color:var(--t3);margin-bottom:10px}
+.pc-thesis{font-family:'Instrument Serif',serif;font-style:italic;font-size:14px;color:var(--t2);line-height:1.55;margin-bottom:10px}
+.pc-tags{display:flex;gap:6px;flex-wrap:wrap}
+.pc-positions{padding:0 20px}
+.position-row{display:flex;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--b1)}
+.position-row:last-child{border-bottom:none}
+.pr-left{flex:1;min-width:0}
+.pr-ticker{font-size:13px;font-weight:700;color:var(--gold-lt)}
+.pr-name{font-size:10px;color:var(--t3);margin-top:1px}
+.pr-thesis{font-size:11px;color:var(--t2);margin-top:4px;font-family:'Instrument Serif',serif;font-style:italic;line-height:1.45}
+.pr-bar-bg{height:3px;background:var(--s3);border-radius:2px;overflow:hidden;margin-top:6px}
+.pr-bar-fill{height:100%;border-radius:2px;transition:width 1s cubic-bezier(.22,1,.36,1)}
+.pr-right{flex-shrink:0;text-align:right;margin-left:16px;padding-top:2px}
+.pr-alloc{font-size:14px;font-weight:700;color:var(--t1)}
+.pr-action{font-size:9px;font-weight:700;letter-spacing:.07em;margin-top:3px}
+.pc-footer{padding:12px 20px;border-top:1px solid var(--b1);display:flex;gap:8px;align-items:center}
+.pc-risks{padding:12px 20px;border-top:1px solid var(--b1)}
+.risk-item{font-size:11px;color:var(--t3);padding:5px 0;border-bottom:1px solid var(--b1);display:flex;gap:8px;align-items:flex-start}
+.risk-item:last-child{border-bottom:none}
+.risk-item::before{content:'⚠';color:var(--amber);flex-shrink:0}
+
+/* ── PICK CARD ────────────────── */
+.pick-card{background:var(--s1);border:1px solid var(--b1);border-radius:16px;overflow:hidden;margin-bottom:10px;transition:border-color .2s;animation:vin .25s ease-out both}
+.pick-card:hover{border-color:var(--b2)}
+.pick-header{padding:18px 20px 14px}
+.pick-top{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:10px}
+.pick-ticker{font-size:20px;font-weight:700;color:var(--gold-lt);line-height:1}
+.pick-name{font-size:11px;color:var(--t3);margin-top:3px}
+.pick-badges{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;align-items:center}
+.pick-thesis{font-family:'Instrument Serif',serif;font-size:16px;line-height:1.65;color:var(--t1);margin-bottom:12px}
+.asym-box{background:rgba(184,151,90,.05);border:1px solid rgba(184,151,90,.15);border-radius:10px;padding:12px 14px;margin-bottom:10px}
+.asym-label{font-size:9px;font-weight:600;letter-spacing:.10em;color:var(--gold);text-transform:uppercase;margin-bottom:4px}
+.asym-text{font-size:12px;color:var(--t2);font-family:'Instrument Serif',serif;line-height:1.55}
+.pick-insights{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:0}
+.pick-insight{background:var(--s2);border:1px solid var(--b1);border-radius:10px;padding:10px 12px}
+.pi-label{font-size:9px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;margin-bottom:4px}
+.pi-value{font-size:11px;color:var(--t2);font-family:'Instrument Serif',serif;line-height:1.5}
+.pick-footer{padding:12px 20px;border-top:1px solid var(--b1);display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pick-size-label{font-size:10px;color:var(--t3)}
+.pick-size-label span{color:var(--gold-lt);font-weight:600}
+
+/* ── SCORE RING ───────────────── */
+.score-ring{position:relative;flex-shrink:0}
+.score-ring svg{display:block}
+.score-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.score-num{font-size:15px;font-weight:700;line-height:1;color:var(--gold-lt)}
+.score-den{font-size:8px;color:var(--t3)}
+
+/* ── WATCHLIST ────────────────── */
+.wl-row{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--b1)}
+.wl-row:last-child{border-bottom:none}
+.wl-ticker{font-size:14px;font-weight:700;color:var(--gold-lt)}
+.wl-sub{font-size:10px;color:var(--t3);margin-top:1px}
+.wl-actions{display:flex;gap:6px;align-items:center}
+
+/* ── BIAS ─────────────────────── */
+.bias-row{margin-bottom:14px}
+.bias-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px}
+.bias-name{font-size:11px;font-weight:500;color:var(--t2)}
+.bias-score{font-size:11px;font-weight:700}
+.bias-track{height:5px;background:var(--s3);border-radius:3px;overflow:hidden;margin-bottom:3px}
+.bias-fill{height:100%;border-radius:3px;width:0;transition:width 1.3s cubic-bezier(.22,1,.36,1)}
+.bias-desc{font-size:10px;color:var(--t3);font-family:'Instrument Serif',serif;font-style:italic}
+
+/* ── MISC LAYOUT ──────────────── */
+.row-between{display:flex;align-items:center;justify-content:space-between}
+.label-gold{font-size:10px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--gold)}
+.label-xs{font-size:10px;font-weight:500;letter-spacing:.07em;text-transform:uppercase;color:var(--t3)}
+.serif{font-family:'Instrument Serif',serif}
+.quote-block{border-left:2px solid var(--gold);padding:12px 16px;margin:4px 0}
+.quote-text{font-family:'Instrument Serif',serif;font-style:italic;font-size:17px;color:var(--t2);line-height:1.72;margin-bottom:8px}
+.quote-attr{font-size:10px;letter-spacing:.10em;color:var(--gold);font-weight:500}
+.divider{height:1px;background:var(--b1);margin:16px 0}
+.empty-state{text-align:center;padding:48px 24px;font-size:12px;color:var(--t3);letter-spacing:.04em}
+.empty-state .icon{font-size:28px;margin-bottom:10px}
+.install-strip{
+  display:flex;align-items:center;gap:12px;
+  padding:12px 16px;border-radius:12px;margin-bottom:20px;
+  background:linear-gradient(135deg,rgba(184,151,90,.07),rgba(96,165,250,.04));
+  border:1px solid rgba(184,151,90,.14);
+}
+.is-icon{font-size:18px;flex-shrink:0}
+.is-title{font-size:12px;font-weight:600;color:var(--t1);margin-bottom:1px}
+.is-sub{font-size:10px;color:var(--t2)}
+
+/* ── TOAST ────────────────────── */
+#toast{
+  position:fixed;bottom:calc(var(--sab) + 20px);left:50%;
+  transform:translateX(-50%) translateY(70px);
+  background:var(--s3);border:1px solid var(--b2);border-radius:10px;
+  padding:10px 20px;font-size:12px;font-weight:500;color:var(--t1);
+  z-index:10000;transition:transform .3s cubic-bezier(.22,1,.36,1);
+  white-space:nowrap;box-shadow:0 8px 32px rgba(0,0,0,.4);
+}
+#toast.show{transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<div class="glow glow-1"></div>
+<div class="glow glow-2"></div>
+
+<!-- HEADER -->
+<div id="header">
+  <div class="header-inner">
+    <div class="wordmark">
+      <div class="wm-icon">M</div>
+      <div>
+        <div class="wm-name">Medallion</div>
+        <div class="wm-sub">Personal AI Investor</div>
+      </div>
+    </div>
+    <div class="status-badge"><div class="status-dot"></div>AI Active</div>
+  </div>
+  <nav class="nav-bar">
+    <button class="nav-btn active" onclick="showView('home',this)">Home</button>
+    <button class="nav-btn" onclick="showView('build',this)">Build Portfolio</button>
+    <button class="nav-btn" onclick="showView('portfolios',this)">My Portfolios</button>
+    <button class="nav-btn" onclick="showView('picks',this)">AI Picks</button>
+    <button class="nav-btn" onclick="showView('analyze',this)">Analyze</button>
+    <button class="nav-btn" onclick="showView('watchlist',this)">Watchlist</button>
+    <button class="nav-btn" onclick="showView('bias',this)">Bias Check</button>
+  </nav>
+</div>
+
+<div id="main">
+
+<!-- HOME -->
+<div class="view active" id="view-home">
+  <div class="install-strip" id="installStrip">
+    <div class="is-icon">📱</div>
+    <div style="flex:1">
+      <div class="is-title">Install on iPhone &amp; Mac</div>
+      <div class="is-sub">Safari → Share → "Add to Home Screen"</div>
+    </div>
+    <button class="btn-ghost btn" onclick="document.getElementById('installStrip').remove()">Dismiss</button>
+  </div>
+  <div class="g3">
+    <div class="stat-card"><div class="stat-label">AI Level</div><div class="stat-value" style="color:var(--gold-lt)">L5</div><div class="stat-sub">Agentic Mode</div></div>
+    <div class="stat-card"><div class="stat-label">Portfolios</div><div class="stat-value" id="homePortCount">0</div><div class="stat-sub">Built by AI</div></div>
+    <div class="stat-card"><div class="stat-label">Your Role</div><div class="stat-value" style="font-size:16px;color:var(--blue)">Execute</div><div class="stat-sub">AI researches</div></div>
+  </div>
+  <div class="card accent" style="margin-bottom:16px">
+    <div class="row-between" style="margin-bottom:14px">
+      <div class="label-gold">Daily AI Brief</div>
+      <button class="btn-ghost btn" onclick="loadBrief(true)">↻ Refresh</button>
+    </div>
+    <div class="ai-output" id="briefOut"><div class="thinking">Generating brief<div class="tdots"><span></span><span></span><span></span></div></div></div>
+  </div>
+  <div class="quote-block" style="margin-bottom:16px">
+    <div class="quote-text">"No human, no matter how smart or well-networked, can manually process that firehose of data in real time and execute with perfect discipline. The best long-term returns come from funds managed by code, not humans."</div>
+    <div class="quote-attr">— CHAMATH PALIHAPITIYA</div>
+  </div>
+  <div class="g2">
+    <button class="btn btn-primary" onclick="showView('build',document.querySelectorAll('.nav-btn')[1])">Build Portfolio</button>
+    <button class="btn btn-green" onclick="showView('picks',document.querySelectorAll('.nav-btn')[3])">Get AI Picks</button>
+  </div>
+</div>
+
+<!-- BUILD PORTFOLIO -->
+<div class="view" id="view-build">
+  <div class="card" style="margin-bottom:14px">
+    <div class="label-gold" style="margin-bottom:8px">Agentic Portfolio Builder</div>
+    <p class="serif" style="font-size:15px;color:var(--t2);line-height:1.65">Describe your goals and the AI runs multi-step research — scanning for information asymmetries, applying the Medallion framework — then builds a complete, conviction-ranked portfolio for you to review and execute.</p>
+  </div>
+  <div class="card">
+    <div style="margin-bottom:14px">
+      <div class="field-label">Investment Goal</div>
+      <div class="chip-group" id="goalChips">
+        <span class="chip active" onclick="solo(this)">Long-term growth</span>
+        <span class="chip" onclick="solo(this)">Capital preservation</span>
+        <span class="chip" onclick="solo(this)">Aggressive growth</span>
+        <span class="chip" onclick="solo(this)">Income &amp; dividends</span>
+        <span class="chip" onclick="solo(this)">AI &amp; tech focused</span>
+        <span class="chip" onclick="solo(this)">Macro thematic</span>
+      </div>
+    </div>
+    <div style="margin-bottom:14px">
+      <div class="field-label">Risk Tolerance</div>
+      <div class="chip-group" id="riskChips">
+        <span class="chip" onclick="solo(this)">Conservative</span>
+        <span class="chip active" onclick="solo(this)">Moderate</span>
+        <span class="chip" onclick="solo(this)">Aggressive</span>
+        <span class="chip" onclick="solo(this)">High-conviction concentrated</span>
+      </div>
+    </div>
+    <div style="margin-bottom:14px">
+      <div class="field-label">Time Horizon</div>
+      <div class="chip-group" id="horizonChips">
+        <span class="chip" onclick="solo(this)">3–6 months</span>
+        <span class="chip" onclick="solo(this)">6–12 months</span>
+        <span class="chip active" onclick="solo(this)">1–3 years</span>
+        <span class="chip" onclick="solo(this)">3–5 years</span>
+        <span class="chip" onclick="solo(this)">5+ years</span>
+      </div>
+    </div>
+    <div style="margin-bottom:14px">
+      <div class="field-label">Asset Universe</div>
+      <div class="chip-group" id="universeChips">
+        <span class="chip active" onclick="this.classList.toggle('active')">US Equities</span>
+        <span class="chip active" onclick="this.classList.toggle('active')">International</span>
+        <span class="chip active" onclick="this.classList.toggle('active')">Crypto</span>
+        <span class="chip" onclick="this.classList.toggle('active')">ETFs / Index</span>
+        <span class="chip" onclick="this.classList.toggle('active')">Commodities</span>
+        <span class="chip" onclick="this.classList.toggle('active')">Fixed Income</span>
+        <span class="chip" onclick="this.classList.toggle('active')">REITs</span>
+      </div>
+    </div>
+    <div>
+      <div class="field-label">Additional Context <span style="color:var(--t3);text-transform:none;font-weight:400">(optional)</span></div>
+      <textarea class="input" id="buildCtx" placeholder="E.g. I'm 25, $10k to invest, already hold NVDA and AAPL, very bullish on AI infrastructure, don't want banking exposure..."></textarea>
+    </div>
+  </div>
+  <button class="btn btn-primary" id="buildBtn" onclick="buildPortfolio()" style="margin-top:4px">Build My Portfolio</button>
+  <div id="buildResultArea" style="display:none;margin-top:16px">
+    <div class="label-xs" style="margin-bottom:8px">AI Research Process</div>
+    <div class="agent-log" id="agentLog"></div>
+    <div id="builtPortfolioArea"></div>
+  </div>
+</div>
+
+<!-- MY PORTFOLIOS -->
+<div class="view" id="view-portfolios">
+  <div class="row-between" style="margin-bottom:16px">
+    <div class="label-xs">Saved Portfolios</div>
+    <button class="btn-secondary btn" onclick="showView('build',document.querySelectorAll('.nav-btn')[1])">+ New</button>
+  </div>
+  <div id="savedPortfoliosArea"></div>
+</div>
+
+<!-- AI PICKS -->
+<div class="view" id="view-picks">
+  <div class="card" style="margin-bottom:14px">
+    <div class="label-gold" style="margin-bottom:8px">AI Conviction Picks Engine</div>
+    <p class="serif" style="font-size:15px;color:var(--t2);line-height:1.65">The AI scans for information asymmetry — what the market is mispricing — runs multi-step reasoning, and surfaces high-conviction picks with full rationale. You decide which to act on.</p>
+  </div>
+  <div class="card">
+    <div style="margin-bottom:14px">
+      <div class="field-label">Scan Focus</div>
+      <div class="chip-group" id="picksChips">
+        <span class="chip active" onclick="this.classList.toggle('active')">Information Asymmetry</span>
+        <span class="chip active" onclick="this.classList.toggle('active')">Narrative Mispricing</span>
+        <span class="chip" onclick="this.classList.toggle('active')">Catalyst Events</span>
+        <span class="chip" onclick="this.classList.toggle('active')">AI / Tech Disruption</span>
+        <span class="chip" onclick="this.classList.toggle('active')">Macro Tailwind</span>
+        <span class="chip" onclick="this.classList.toggle('active')">Contrarian</span>
+        <span class="chip" onclick="this.classList.toggle('active')">Small/Mid Cap Edge</span>
+        <span class="chip" onclick="this.classList.toggle('active')">Global Macro</span>
+      </div>
+    </div>
+    <div>
+      <div class="field-label">Context <span style="color:var(--t3);text-transform:none;font-weight:400">(optional)</span></div>
+      <textarea class="input" id="picksCtx" placeholder="E.g. Bullish on AI infrastructure, comfortable with volatility, 12-month horizon..."></textarea>
+    </div>
+  </div>
+  <button class="btn btn-primary" id="picksBtn" onclick="runPicks()" style="margin-top:4px">Generate AI Picks</button>
+  <div id="picksResultArea" style="display:none;margin-top:16px">
+    <div class="label-xs" style="margin-bottom:8px">AI Research Process</div>
+    <div class="agent-log" id="picksLog" style="margin-bottom:14px"></div>
+    <div id="picksCardsArea"></div>
+  </div>
+</div>
+
+<!-- ANALYZE -->
+<div class="view" id="view-analyze">
+  <div class="card" style="margin-bottom:14px">
+    <div class="label-gold" style="margin-bottom:12px">Deep Analysis Engine</div>
+    <input class="input upper mono" id="analyzeInput" placeholder="Ticker or company (e.g. NVDA, Apple, Bitcoin)" style="margin-bottom:12px">
+    <div class="field-label" style="margin-bottom:8px">Analysis Mode</div>
+    <div class="chip-group" id="analyzeChips" style="margin-bottom:14px">
+      <span class="chip active" onclick="setAnalyzeMode(this,'full')">Full L5 Report</span>
+      <span class="chip" onclick="setAnalyzeMode(this,'asymmetry')">Info Asymmetry</span>
+      <span class="chip" onclick="setAnalyzeMode(this,'fundamental')">Fundamental</span>
+      <span class="chip" onclick="setAnalyzeMode(this,'macro')">Macro Risk</span>
+      <span class="chip" onclick="setAnalyzeMode(this,'valuation')">Valuation</span>
+    </div>
+    <button class="btn btn-primary" id="analyzeBtn" onclick="runAnalysis()">Run Analysis</button>
+  </div>
+  <div class="card" id="analyzeResultCard" style="display:none">
+    <div class="row-between" style="margin-bottom:14px">
+      <div class="label-gold" id="analyzeResultLabel">Analysis</div>
+      <div style="display:flex;gap:6px">
+        <button class="btn-ghost btn" onclick="addLastTickerToWatchlist()">+ Watchlist</button>
+        <button class="btn-ghost btn" onclick="copyEl('analyzeOutput')">Copy</button>
+      </div>
+    </div>
+    <div class="ai-output" id="analyzeOutput">—</div>
+  </div>
+</div>
+
+<!-- WATCHLIST -->
+<div class="view" id="view-watchlist">
+  <div class="card" style="margin-bottom:12px">
+    <div class="label-gold" style="margin-bottom:12px">Watchlist</div>
+    <div class="input-row">
+      <input class="input upper mono" id="wlInput" placeholder="Add ticker (e.g. NVDA)">
+      <button class="btn btn-primary" style="width:auto;padding:0 20px" onclick="addToWatchlist()">Add</button>
+    </div>
+  </div>
+  <div class="card" id="wlCard">
+    <div id="wlItemsArea"><div class="empty-state"><div class="icon">📋</div>No tickers added yet</div></div>
+  </div>
+  <div class="card" id="wlAnalysisCard" style="display:none;margin-top:10px">
+    <div class="row-between" style="margin-bottom:14px">
+      <div class="label-gold" id="wlAnalysisLabel">Analysis</div>
+      <button class="btn-ghost btn" onclick="copyEl('wlAnalysisOutput')">Copy</button>
+    </div>
+    <div class="ai-output" id="wlAnalysisOutput">—</div>
+  </div>
+</div>
+
+<!-- BIAS CHECK -->
+<div class="view" id="view-bias">
+  <div class="quote-block" style="margin-bottom:16px">
+    <div class="quote-text">The machine's biggest edge over every human investor is zero emotion, zero ego, zero fear. Before you make any investment decision, check your biases here.</div>
+    <div class="quote-attr">CHAMATH FRAMEWORK</div>
+  </div>
+  <div class="card" style="margin-bottom:12px">
+    <div class="row-between" style="margin-bottom:16px">
+      <div class="label-gold">Bias Risk Meters — Current Market</div>
+      <button class="btn-ghost btn" onclick="loadBias()">↻</button>
+    </div>
+    <div id="biasMeters"><div class="thinking">Loading<div class="tdots"><span></span><span></span><span></span></div></div></div>
+  </div>
+  <div class="card">
+    <div class="field-label" style="margin-bottom:8px">Before You Invest — Describe Your Thinking</div>
+    <textarea class="input" id="biasInput" placeholder="E.g. I've watched NVDA run for 3 weeks and feel like I missed it. I want to put in 30% of my portfolio..."></textarea>
+    <button class="btn btn-primary" id="biasBtn" onclick="runBiasCheck()">Check My Bias</button>
+  </div>
+  <div class="card" id="biasResultCard" style="display:none;margin-top:10px">
+    <div class="row-between" style="margin-bottom:14px">
+      <div class="label-gold">Bias Report</div>
+      <button class="btn-ghost btn" onclick="copyEl('biasOutput')">Copy</button>
+    </div>
+    <div class="ai-output" id="biasOutput">—</div>
+  </div>
+</div>
+
+</div><!-- #main -->
+<div id="toast"></div>
+<script>
+/* ═══════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════ */
+const APP = {
+  wl:         JSON.parse(localStorage.getItem('m_wl')   || '[]'),
+  portfolios: JSON.parse(localStorage.getItem('m_pf')   || '[]'),
+  briefDone:  false,
+  biasDone:   false,
+  analyzeMode:'full',
+  lastTicker: '',
+};
+
+/* ═══════════════════════════════════════════
+   NAVIGATION
+═══════════════════════════════════════════ */
+function showView(id, btn) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('view-' + id).classList.add('active');
+  if (btn) btn.classList.add('active');
+  if (id === 'home'       && !APP.briefDone) loadBrief(false);
+  if (id === 'bias'       && !APP.biasDone)  loadBias();
+  if (id === 'portfolios')                   renderSavedPortfolios();
+  if (id === 'watchlist')                    renderWatchlist();
+  updateHomeStats();
+}
+
+/* ═══════════════════════════════════════════
+   CLAUDE API
+═══════════════════════════════════════════ */
+async function callClaude(system, user, maxTokens) {
+  maxTokens = maxTokens || 1200;
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: maxTokens,
+      system: system,
+      messages: [{ role: 'user', content: user }]
+    })
+  });
+  const data = await res.json();
+  if (data.error) throw new Error(data.error.message);
+  return data.content.map(function(b) { return b.text || ''; }).join('');
+}
+
+/* ═══════════════════════════════════════════
+   FORMAT AI RESPONSE
+═══════════════════════════════════════════ */
+function formatAI(text) {
+  text = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+  text = text.replace(/^#{1,3} (.+)$/gm, '<h3>$1</h3>');
+  text = text.replace(/^[-•] (.+)$/gm, '<div class="bullet">$1</div>');
+  text = text.replace(/\[BUY\]/gi,   '<span class="verdict verdict-buy">↑ BUY</span>');
+  text = text.replace(/\[SELL\]/gi,  '<span class="verdict verdict-sell">↓ SELL</span>');
+  text = text.replace(/\[HOLD\]/gi,  '<span class="verdict verdict-hold">— HOLD</span>');
+  text = text.replace(/\[WATCH\]/gi, '<span class="verdict verdict-watch">◉ WATCH</span>');
+  var lines = text.split('\n\n');
+  return lines.map(function(line) {
+    if (line.startsWith('<h3>') || line.startsWith('<div class="bullet">')) return line;
+    return '<p>' + line + '</p>';
+  }).join('\n');
+}
+
+function thinking(msg) {
+  msg = msg || 'Processing';
+  return '<div class="thinking">' + msg + '<div class="tdots"><span></span><span></span><span></span></div></div>';
+}
+
+/* ═══════════════════════════════════════════
+   DAILY BRIEF
+═══════════════════════════════════════════ */
+async function loadBrief(force) {
+  if (APP.briefDone && !force) return;
+  APP.briefDone = true;
+  var out = document.getElementById('briefOut');
+  out.innerHTML = thinking('Generating brief');
+  var today = new Date().toLocaleDateString('en-US', {
+    weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'
+  });
+  try {
+    var sys = 'You are a Level 5 agentic AI investment system built on Chamath Palihapitiya\'s autonomous investing framework and the principles of Renaissance\'s Medallion Fund. You are the personal analyst for a sophisticated investor. Be direct, institutional, and precise.';
+    var prompt = 'Generate a concise AI market brief for ' + today + '.\n\n### Market Regime\n2-3 words describing the current environment.\n\n### Where the Information Edge Is Today\n3 specific sectors or themes with current information asymmetry — what the market is mispricing.\n\n### Cognitive Traps to Avoid\n2 biases most dangerous for investors right now.\n\n### Today\'s Mandate\nOne clear directive for a disciplined investor today.\n\nTerse, direct. ~260 words.';
+    var result = await callClaude(sys, prompt, 900);
+    out.innerHTML = formatAI(result);
+  } catch(e) {
+    out.innerHTML = '<p style="color:var(--red);font-size:12px;">Error: ' + e.message + '</p>';
+  }
+}
+
+/* ═══════════════════════════════════════════
+   BUILD PORTFOLIO
+═══════════════════════════════════════════ */
+async function buildPortfolio() {
+  var goal    = (document.querySelector('#goalChips .chip.active') || {}).textContent || 'Long-term growth';
+  var risk    = (document.querySelector('#riskChips .chip.active') || {}).textContent || 'Moderate';
+  var horizon = (document.querySelector('#horizonChips .chip.active') || {}).textContent || '1–3 years';
+  var universeChips = document.querySelectorAll('#universeChips .chip.active');
+  var universe = Array.from(universeChips).map(function(c){ return c.textContent.trim(); }).join(', ') || 'US Equities';
+  var ctx  = document.getElementById('buildCtx').value.trim();
+
+  var btn = document.getElementById('buildBtn');
+  btn.disabled = true;
+
+  var resultArea = document.getElementById('buildResultArea');
+  var logEl      = document.getElementById('agentLog');
+  var builtArea  = document.getElementById('builtPortfolioArea');
+  resultArea.style.display = 'block';
+  builtArea.innerHTML = '';
+
+  var STEPS = [
+    { name: 'Scanning Market Regime',          detail: 'Analyzing current conditions for ' + goal.trim() },
+    { name: 'Detecting Information Asymmetry', detail: 'Finding mispriced assets and narrative gaps' },
+    { name: 'Calibrating Risk Profile',        detail: risk.trim() + ' tolerance · ' + horizon.trim() },
+    { name: 'Mapping Asset Correlations',      detail: 'Building uncorrelated exposure: ' + universe },
+    { name: 'Applying Medallion Principles',   detail: 'Filtering edges, eliminating disguised beta' },
+    { name: 'Constructing Portfolio',          detail: 'Ranking by conviction, assigning allocations' },
+  ];
+
+  logEl.innerHTML = STEPS.map(function(s, i) {
+    return '<div class="agent-step" id="as-' + i + '"><div class="step-num">' + (i+1) + '</div><div><div class="step-name">' + s.name + '</div><div class="step-detail">' + s.detail + '</div></div></div>';
+  }).join('');
+
+  for (var i = 0; i < STEPS.length; i++) {
+    await sleep(280);
+    var el = document.getElementById('as-' + i);
+    if (el) el.classList.add('done');
+  }
+
+  builtArea.innerHTML = thinking('Building your portfolio');
+
+  try {
+    var sys = 'You are a Level 5 agentic AI portfolio manager using the Medallion / Chamath framework. Build research-grade portfolio recommendations for Lucas, a sophisticated investor who will review and execute manually. Be institutional and conviction-driven.';
+    var prompt = 'Build a complete portfolio recommendation:\nGoal: ' + goal.trim() + ' | Risk: ' + risk.trim() + ' | Horizon: ' + horizon.trim() + ' | Universe: ' + universe + (ctx ? '\nNotes: ' + ctx : '') + '\n\nReturn ONLY valid JSON (no markdown, no text before or after):\n{\n  "name": "Portfolio name 4-6 words",\n  "thesis": "2-sentence portfolio thesis",\n  "edge": "Specific information asymmetry this portfolio exploits",\n  "regime": "Market regime this is designed for",\n  "positions": [\n    {\n      "ticker": "TICKER",\n      "name": "Full name",\n      "allocation": 15,\n      "conviction": "HIGH",\n      "action": "BUY",\n      "thesis": "One sentence thesis",\n      "edge": "Specific information asymmetry",\n      "risk": "Key risk"\n    }\n  ],\n  "cash": 5,\n  "keyRisks": ["Risk 1","Risk 2","Risk 3"],\n  "rebalanceTrigger": "What would trigger rebalance"\n}\n\nRules: 6-10 positions. conviction=HIGH/MEDIUM/LOW. action=BUY/ACCUMULATE/WATCH. All allocations + cash = exactly 100.';
+
+    var raw = await callClaude(sys, prompt, 1400);
+    var json = raw.replace(/```json|```/g, '').trim();
+    var portfolio = JSON.parse(json);
+
+    portfolio.id      = Date.now();
+    portfolio.created = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    portfolio.params  = { goal: goal.trim(), risk: risk.trim(), horizon: horizon.trim(), universe: universe };
+
+    APP.portfolios.unshift(portfolio);
+    savePortfolios();
+    updateHomeStats();
+
+    builtArea.innerHTML = renderPortfolioCard(portfolio);
+    builtArea.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    toast('Portfolio built — review each position and execute what you decide');
+  } catch(e) {
+    builtArea.innerHTML = '<div class="card"><p style="color:var(--red);font-size:12px;">Error: ' + e.message + '</p><p style="font-size:11px;color:var(--t3);margin-top:8px;">The AI returned unexpected formatting. Please try again.</p></div>';
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+/* ═══════════════════════════════════════════
+   RENDER PORTFOLIO CARD
+═══════════════════════════════════════════ */
+function renderPortfolioCard(p) {
+  function cvClass(c) { return c === 'HIGH' ? 'cv-high' : c === 'MEDIUM' ? 'cv-med' : 'cv-low'; }
+  function barColor(c) { return c === 'HIGH' ? 'var(--green)' : c === 'MEDIUM' ? 'var(--amber)' : 'var(--red)'; }
+  function actionColor(a) { return a === 'BUY' ? 'var(--green)' : a === 'ACCUMULATE' ? 'var(--blue)' : 'var(--amber)'; }
+
+  var positions = (p.positions || []);
+  var posHTML = positions.map(function(pos) {
+    return '<div class="position-row"><div class="pr-left"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="pr-ticker">' + pos.ticker + '</span><span class="pr-name">' + pos.name + '</span><span class="conviction ' + cvClass(pos.conviction) + '" style="margin-left:auto">' + pos.conviction + '</span></div><div class="pr-thesis">' + pos.thesis + '</div><div class="pr-bar-bg"><div class="pr-bar-fill" style="width:' + pos.allocation + '%;background:' + barColor(pos.conviction) + '"></div></div></div><div class="pr-right"><div class="pr-alloc">' + pos.allocation + '%</div><div class="pr-action" style="color:' + actionColor(pos.action) + '">' + pos.action + '</div></div></div>';
+  }).join('');
+
+  var risksHTML = (p.keyRisks || []).map(function(r) {
+    return '<div class="risk-item">' + r + '</div>';
+  }).join('');
+
+  var universeTag = '';
+  if (p.params && p.params.universe) {
+    universeTag = '<span class="tag tag-gold">' + p.params.universe.split(',')[0].trim() + '</span>';
+  }
+
+  return '<div class="portfolio-card" id="pcard-' + p.id + '"><div class="pc-header"><div class="row-between" style="margin-bottom:6px"><div class="pc-name">' + p.name + '</div>' + (p.params ? '<span class="tag tag-dim">' + p.params.risk + '</span>' : '') + '</div><div class="pc-meta">' + (p.created || 'Today') + (p.params ? ' · ' + p.params.goal + ' · ' + p.params.horizon : '') + '</div><div class="pc-thesis">' + p.thesis + '</div><div class="pc-tags">' + universeTag + '<span class="tag tag-blue">' + positions.length + ' positions</span><span class="tag tag-dim">' + (p.cash || 0) + '% cash</span></div><div style="margin-top:10px;background:var(--s2);border:1px solid var(--b1);border-radius:10px;padding:10px 12px"><div class="label-xs" style="color:var(--gold);margin-bottom:4px">Information Edge</div><div style="font-size:12px;color:var(--t2);font-family:\'Instrument Serif\',serif;line-height:1.5">' + p.edge + '</div></div></div><div class="pc-positions">' + posHTML + '</div>' + (risksHTML ? '<div class="pc-risks"><div class="label-xs" style="margin-bottom:8px">Key Risks</div>' + risksHTML + '</div>' : '') + (p.rebalanceTrigger ? '<div style="padding:12px 20px;border-top:1px solid var(--b1)"><div class="label-xs" style="margin-bottom:4px">Rebalance Trigger</div><div style="font-size:11px;color:var(--t3);font-family:\'Instrument Serif\',serif">' + p.rebalanceTrigger + '</div></div>' : '') + '<div class="pc-footer"><button class="btn-secondary btn" style="flex:1" onclick="deepDivePortfolio(' + p.id + ')">AI Deep Dive</button><button class="btn-ghost btn" onclick="deletePortfolio(' + p.id + ')">Delete</button></div><div id="dive-' + p.id + '"></div></div>';
+}
+
+async function deepDivePortfolio(id) {
+  var p = APP.portfolios.find(function(x){ return x.id === id; });
+  if (!p) return;
+  var area = document.getElementById('dive-' + id);
+  if (!area) return;
+  area.innerHTML = '<div class="card" style="margin:10px 0">' + thinking('Running deep dive') + '</div>';
+  area.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  try {
+    var positions = p.positions.map(function(pos){ return pos.ticker + ' (' + pos.allocation + '%, ' + pos.conviction + '): ' + pos.thesis; }).join('\n');
+    var result = await callClaude(
+      'You are a senior AI portfolio analyst. Provide institutional-grade critical assessment.',
+      'Deep dive on portfolio "' + p.name + '":\n' + positions + '\nCash: ' + p.cash + '%\nEdge thesis: ' + p.edge + '\n\n### Correlation & Concentration Risk\n### Stress Test — What Breaks This Portfolio\n### Highest Conviction Position\n### Weakest Position — Reconsider?\n### Information Asymmetry Assessment\n### Verdict — Ready to Execute?\n\nBe critical. ~380 words.',
+      1200
+    );
+    area.innerHTML = '<div class="card accent" style="margin:10px 0"><div class="row-between" style="margin-bottom:14px"><div class="label-gold">Deep Dive — ' + p.name + '</div><button class="btn-ghost btn" onclick="copyEl(\'dive-' + id + '\')">Copy</button></div><div class="ai-output">' + formatAI(result) + '</div></div>';
+  } catch(e) {
+    area.innerHTML = '<div class="card" style="margin:10px 0"><p style="color:var(--red);font-size:12px">' + e.message + '</p></div>';
+  }
+}
+
+function deletePortfolio(id) {
+  if (!confirm('Delete this portfolio?')) return;
+  APP.portfolios = APP.portfolios.filter(function(p){ return p.id !== id; });
+  savePortfolios();
+  renderSavedPortfolios();
+  updateHomeStats();
+  toast('Portfolio deleted');
+}
+
+function renderSavedPortfolios() {
+  var area = document.getElementById('savedPortfoliosArea');
+  if (!APP.portfolios.length) {
+    area.innerHTML = '<div class="empty-state"><div class="icon">📁</div>No portfolios yet. Use Build Portfolio to create your first one.</div>';
+    return;
+  }
+  area.innerHTML = APP.portfolios.map(renderPortfolioCard).join('');
+}
+
+function savePortfolios() {
+  localStorage.setItem('m_pf', JSON.stringify(APP.portfolios.slice(0, 20)));
+}
+
+/* ═══════════════════════════════════════════
+   AI PICKS
+═══════════════════════════════════════════ */
+async function runPicks() {
+  var chips = Array.from(document.querySelectorAll('#picksChips .chip.active')).map(function(c){ return c.textContent.trim(); });
+  if (!chips.length) { toast('Select at least one scan focus'); return; }
+  var ctx = document.getElementById('picksCtx').value.trim();
+  var btn = document.getElementById('picksBtn');
+  btn.disabled = true;
+
+  var resultArea = document.getElementById('picksResultArea');
+  var logEl      = document.getElementById('picksLog');
+  var cardsArea  = document.getElementById('picksCardsArea');
+  resultArea.style.display = 'block';
+  cardsArea.innerHTML = '';
+
+  var STEPS = [
+    { name: 'Scanning for Asymmetries',    detail: 'Identifying where the market is mispriced' },
+    { name: 'Cross-Referencing Signals',   detail: 'Corroborating across sectors and asset classes' },
+    { name: 'Applying Edge Filter',        detail: 'Removing beta exposure disguised as alpha' },
+    { name: 'Ranking by Conviction',       detail: 'Scoring by edge quality and risk-adjusted return' },
+  ];
+
+  logEl.innerHTML = STEPS.map(function(s, i) {
+    return '<div class="agent-step" id="ps-' + i + '"><div class="step-num">' + (i+1) + '</div><div><div class="step-name">' + s.name + '</div><div class="step-detail">' + s.detail + '</div></div></div>';
+  }).join('');
+
+  for (var i = 0; i < STEPS.length; i++) {
+    await sleep(300);
+    var el = document.getElementById('ps-' + i);
+    if (el) el.classList.add('done');
+  }
+
+  cardsArea.innerHTML = thinking('Generating picks');
+
+  try {
+    var sys = 'You are a Level 5 AI investment research system. Find highest-conviction opportunities where information asymmetry exists. Surface picks for a sophisticated investor to review. Do not execute — only research.';
+    var prompt = 'Generate 5 high-conviction investment picks. Focus: ' + chips.join(', ') + '.\n' + (ctx ? 'Investor context: ' + ctx + '\n' : '') + '\nReturn ONLY valid JSON (no markdown, no text before or after):\n{\n  "context": "2-sentence market context",\n  "topPick": "TICKER — one sentence why top pick",\n  "picks": [\n    {\n      "ticker": "TICKER",\n      "name": "Full Name",\n      "type": "Stock",\n      "action": "BUY",\n      "conviction": "HIGH",\n      "score": 9,\n      "horizon": "6-12 months",\n      "thesis": "2-3 sentence investment thesis",\n      "asymmetry": "What specifically the market is mispricing or missing",\n      "catalyst": "What would validate this thesis",\n      "risk": "What would invalidate this pick",\n      "size": "5-8% of portfolio"\n    }\n  ]\n}';
+
+    var raw = await callClaude(sys, prompt, 1500);
+    var json = raw.replace(/```json|```/g, '').trim();
+    var data = JSON.parse(json);
+
+    cardsArea.innerHTML = '';
+
+    if (data.context) {
+      cardsArea.innerHTML += '<div class="card accent-blue" style="margin-bottom:12px"><div class="label-xs" style="margin-bottom:6px">Market Context</div><p class="serif" style="font-size:15px;color:var(--t2);line-height:1.65">' + data.context + '</p>' + (data.topPick ? '<div style="margin-top:10px;font-size:11px;color:var(--green)">★ Top Pick: ' + data.topPick + '</div>' : '') + '</div>';
+    }
+
+    (data.picks || []).forEach(function(pick, i) {
+      function cvClass(c) { return c === 'HIGH' ? 'cv-high' : c === 'MEDIUM' ? 'cv-med' : 'cv-low'; }
+      function actionColor(a) { return a === 'BUY' ? 'var(--green)' : a === 'ACCUMULATE' ? 'var(--blue)' : 'var(--amber)'; }
+      var score   = Math.min(10, Math.max(1, pick.score || 7));
+      var circum  = 2 * Math.PI * 20;
+      var dashOff = circum - (score / 10) * circum;
+
+      cardsArea.innerHTML += '<div class="pick-card" style="animation-delay:' + (i * 0.07) + 's"><div class="pick-header"><div class="pick-top"><div><div class="pick-ticker">' + pick.ticker + '</div><div class="pick-name">' + pick.name + ' · ' + pick.type + '</div></div><div class="score-ring"><svg width="48" height="48" viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="none" stroke="var(--s3)" stroke-width="5"/><circle cx="24" cy="24" r="20" fill="none" stroke="var(--gold)" stroke-width="5" stroke-dasharray="' + circum + '" stroke-dashoffset="' + dashOff + '" stroke-linecap="round" transform="rotate(-90 24 24)"/></svg><div class="score-center"><div class="score-num">' + score + '</div><div class="score-den">/10</div></div></div></div><div class="pick-badges"><span class="conviction ' + cvClass(pick.conviction) + '">' + pick.conviction + '</span><span style="font-size:11px;font-weight:700;color:' + actionColor(pick.action) + '">' + pick.action + '</span><span class="tag tag-dim">' + pick.horizon + '</span></div><div class="pick-thesis">' + pick.thesis + '</div><div class="asym-box"><div class="asym-label">Information Asymmetry</div><div class="asym-text">' + pick.asymmetry + '</div></div><div class="pick-insights"><div class="pick-insight"><div class="pi-label" style="color:var(--green)">Catalyst</div><div class="pi-value">' + pick.catalyst + '</div></div><div class="pick-insight"><div class="pi-label" style="color:var(--red)">Risk to Thesis</div><div class="pi-value">' + pick.risk + '</div></div></div></div><div class="pick-footer"><div class="pick-size-label">Suggested size: <span>' + pick.size + '</span></div><div style="display:flex;gap:6px"><button class="btn-ghost btn" onclick="addToWatchlistDirect(\'' + pick.ticker + '\')">+ Watch</button><button class="btn-secondary btn" onclick="deepDivePick(\'' + pick.ticker + '\',\'' + (pick.thesis||'').replace(/'/g,"\\'").replace(/"/g,'&quot;') + '\')">Deep Dive</button></div></div><div id="ddp-' + pick.ticker + '"></div></div>';
+    });
+
+    toast('Picks generated — review and decide what to execute');
+  } catch(e) {
+    cardsArea.innerHTML = '<div class="card"><p style="color:var(--red);font-size:12px">Error: ' + e.message + '</p><p style="font-size:11px;color:var(--t3);margin-top:8px">Try again — the AI occasionally returns unexpected formatting.</p></div>';
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function deepDivePick(ticker, thesis) {
+  var area = document.getElementById('ddp-' + ticker);
+  if (!area) return;
+  area.innerHTML = '<div style="padding:12px 20px;border-top:1px solid var(--b1)">' + thinking('Analyzing ' + ticker) + '</div>';
+  area.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  try {
+    var result = await callClaude(
+      'You are a Level 5 AI research analyst. Be direct and institutional.',
+      'Deep dive on ' + ticker + '. Thesis: "' + thesis + '".\n\n### Business Quality\n### What the Market Is Missing\n### Upside Scenario\n### Downside Scenario\n### Position Sizing Rationale\n### Verdict [BUY] [HOLD] [WATCH] [SELL]\n\nBe critical and specific. ~350 words.',
+      1100
+    );
+    area.innerHTML = '<div style="padding:16px 20px;border-top:1px solid var(--b1)"><div class="row-between" style="margin-bottom:12px"><div class="label-gold">Deep Dive — ' + ticker + '</div><button class="btn-ghost btn" onclick="copyEl(\'ddp-' + ticker + '\')">Copy</button></div><div class="ai-output">' + formatAI(result) + '</div></div>';
+  } catch(e) {
+    area.innerHTML = '<div style="padding:12px 20px;border-top:1px solid var(--b1)"><p style="color:var(--red);font-size:12px">' + e.message + '</p></div>';
+  }
+}
+
+function addToWatchlistDirect(ticker) {
+  if (!APP.wl.includes(ticker)) {
+    APP.wl.push(ticker);
+    localStorage.setItem('m_wl', JSON.stringify(APP.wl));
+    toast(ticker + ' added to watchlist');
+  } else {
+    toast(ticker + ' already in watchlist');
+  }
+}
+
+/* ═══════════════════════════════════════════
+   ANALYZE
+═══════════════════════════════════════════ */
+var analyzeMode = 'full';
+
+function setAnalyzeMode(el, mode) {
+  document.querySelectorAll('#analyzeChips .chip').forEach(function(c){ c.classList.remove('active'); });
+  el.classList.add('active');
+  analyzeMode = mode;
+}
+
+var ANALYZE_PROMPTS = {
+  full:        function(t) { return 'Comprehensive Level 5 AI Investment Report on ' + t + ':\n\n### Asset Overview\n### Fundamental Quality\n### Information Asymmetry — What the Market Is Missing\n### Macro Risk\n### Sentiment & Positioning\n### Valuation\n### Risks & Black Swans\n### AI Verdict\n\nEnd with [BUY], [SELL], [HOLD], or [WATCH], confidence 1-10, suggested position size. ~520 words.'; },
+  asymmetry:   function(t) { return 'Information asymmetry analysis of ' + t + '. What does the market misprice or misunderstand? What signals — alternative data, structural gaps, narrative divergences — exist? Where is the specific edge? End with [BUY]/[SELL]/[HOLD]/[WATCH]. ~380 words.'; },
+  fundamental: function(t) { return 'Fundamental analysis of ' + t + ': business model quality, revenue trajectory, balance sheet, competitive moat, management quality. End with [BUY]/[SELL]/[HOLD]/[WATCH] and rationale. ~340 words.'; },
+  macro:       function(t) { return 'Macro risk analysis of ' + t + ': rate sensitivity, currency exposure, geopolitical risk, sector tailwinds and headwinds. What macro scenarios cause outperformance vs underperformance? ~320 words.'; },
+  valuation:   function(t) { return 'Valuation analysis of ' + t + ': P/E, P/S, EV/EBITDA vs peers and history, what growth is priced in, fair value estimate. End with [BUY]/[SELL]/[HOLD]/[WATCH]. ~320 words.'; },
+};
+
+async function runAnalysis() {
+  var ticker = document.getElementById('analyzeInput').value.trim();
+  if (!ticker) { toast('Enter a ticker or company name'); return; }
+  APP.lastTicker = ticker.toUpperCase();
+
+  var btn   = document.getElementById('analyzeBtn');
+  var card  = document.getElementById('analyzeResultCard');
+  var out   = document.getElementById('analyzeOutput');
+  var label = document.getElementById('analyzeResultLabel');
+
+  btn.disabled = true;
+  card.style.display = 'block';
+  label.textContent  = ticker.toUpperCase() + ' — ' + analyzeMode.toUpperCase();
+  out.innerHTML      = thinking('Analyzing ' + ticker.toUpperCase());
+  card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+  try {
+    var sys = 'You are a Level 5 AI investment analyst. Analyzing for Lucas — a sophisticated investor. Be direct, emotionless, and institutional. No hedging.';
+    var result = await callClaude(sys, ANALYZE_PROMPTS[analyzeMode](ticker), 1200);
+    out.innerHTML = formatAI(result);
+  } catch(e) {
+    out.innerHTML = '<p style="color:var(--red);font-size:12px">Error: ' + e.message + '</p>';
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function addLastTickerToWatchlist() {
+  if (APP.lastTicker) addToWatchlistDirect(APP.lastTicker);
+  else toast('Run an analysis first');
+}
+
+/* ═══════════════════════════════════════════
+   WATCHLIST
+═══════════════════════════════════════════ */
+function addToWatchlist() {
+  var val = document.getElementById('wlInput').value.trim().toUpperCase();
+  if (!val) return;
+  if (APP.wl.includes(val)) { toast(val + ' already in watchlist'); return; }
+  APP.wl.push(val);
+  localStorage.setItem('m_wl', JSON.stringify(APP.wl));
+  document.getElementById('wlInput').value = '';
+  renderWatchlist();
+  toast(val + ' added to watchlist');
+}
+
+function removeFromWatchlist(ticker) {
+  APP.wl = APP.wl.filter(function(t){ return t !== ticker; });
+  localStorage.setItem('m_wl', JSON.stringify(APP.wl));
+  renderWatchlist();
+}
+
+function renderWatchlist() {
+  var area = document.getElementById('wlItemsArea');
+  if (!APP.wl.length) {
+    area.innerHTML = '<div class="empty-state"><div class="icon">📋</div>No tickers added yet</div>';
+    return;
+  }
+  area.innerHTML = APP.wl.map(function(t) {
+    return '<div class="wl-row"><div><div class="wl-ticker">' + t + '</div><div class="wl-sub">Tap Analyze for AI report</div></div><div class="wl-actions"><button class="btn-secondary btn" onclick="analyzeFromWatchlist(\'' + t + '\')">Analyze</button><button class="btn-ghost btn" onclick="removeFromWatchlist(\'' + t + '\')">✕</button></div></div>';
+  }).join('');
+}
+
+async function analyzeFromWatchlist(ticker) {
+  var card  = document.getElementById('wlAnalysisCard');
+  var out   = document.getElementById('wlAnalysisOutput');
+  var label = document.getElementById('wlAnalysisLabel');
+  card.style.display = 'block';
+  label.textContent  = ticker + ' — Quick Analysis';
+  out.innerHTML      = thinking('Analyzing ' + ticker);
+  card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  try {
+    var result = await callClaude(
+      'You are a Level 5 AI analyst. Be direct and institutional.',
+      'Quick analysis of ' + ticker + ': investment thesis, information asymmetry opportunity, key risk, [BUY]/[SELL]/[HOLD]/[WATCH] verdict with confidence 1-10. Use ### headers. ~220 words.'
+    );
+    out.innerHTML = formatAI(result);
+  } catch(e) {
+    out.innerHTML = '<p style="color:var(--red);font-size:12px">' + e.message + '</p>';
+  }
+}
+
+/* ═══════════════════════════════════════════
+   BIAS CHECK
+═══════════════════════════════════════════ */
+var BIAS_CONFIG = [
+  { id: 'fomo',     label: 'FOMO',           desc: 'Fear of missing a running trade',               color: 'var(--red)'   },
+  { id: 'loss',     label: 'Loss Aversion',  desc: 'Holding losers to avoid realizing the loss',    color: 'var(--red)'   },
+  { id: 'anchor',   label: 'Anchoring',      desc: 'Overweighting the price you originally paid',   color: 'var(--amber)' },
+  { id: 'herd',     label: 'Herding',        desc: 'Following the crowd instead of your own view',  color: 'var(--amber)' },
+  { id: 'overconf', label: 'Overconfidence', desc: 'Believing your edge is larger than it is',      color: 'var(--amber)' },
+  { id: 'recency',  label: 'Recency Bias',   desc: 'Overweighting recent events in your thesis',    color: 'var(--blue)'  },
+];
+
+async function loadBias() {
+  APP.biasDone = true;
+  var el = document.getElementById('biasMeters');
+  el.innerHTML = BIAS_CONFIG.map(function(b) {
+    return '<div class="bias-row"><div class="bias-header"><div class="bias-name">' + b.label + '</div><div class="bias-score" id="bscore-' + b.id + '" style="color:' + b.color + '">—</div></div><div class="bias-track"><div class="bias-fill" id="bfill-' + b.id + '" style="background:' + b.color + '"></div></div><div class="bias-desc">' + b.desc + '</div></div>';
+  }).join('');
+
+  try {
+    var raw = await callClaude(
+      'Return ONLY valid JSON. No other text.',
+      'Rate each investor bias 0-100 for how dangerous it is in the current market (Feb 2026). Return only: {"fomo":n,"loss":n,"anchor":n,"herd":n,"overconf":n,"recency":n}'
+    );
+    var scores = JSON.parse(raw.replace(/```json|```/g, '').trim());
+    setTimeout(function() {
+      BIAS_CONFIG.forEach(function(b) {
+        var score = scores[b.id] || 50;
+        var fill  = document.getElementById('bfill-' + b.id);
+        var sc    = document.getElementById('bscore-' + b.id);
+        if (fill) fill.style.width = score + '%';
+        if (sc)   sc.textContent   = score;
+      });
+    }, 100);
+  } catch(e) {
+    var defaults = { fomo: 72, loss: 60, anchor: 48, herd: 66, overconf: 54, recency: 79 };
+    setTimeout(function() {
+      BIAS_CONFIG.forEach(function(b) {
+        var s    = defaults[b.id];
+        var fill = document.getElementById('bfill-' + b.id);
+        var sc   = document.getElementById('bscore-' + b.id);
+        if (fill) fill.style.width = s + '%';
+        if (sc)   sc.textContent   = s;
+      });
+    }, 100);
+  }
+}
+
+async function runBiasCheck() {
+  var text = document.getElementById('biasInput').value.trim();
+  if (!text) { toast('Describe your thinking first'); return; }
+  var btn  = document.getElementById('biasBtn');
+  var card = document.getElementById('biasResultCard');
+  var out  = document.getElementById('biasOutput');
+  btn.disabled = true;
+  card.style.display = 'block';
+  out.innerHTML = thinking('Analyzing your bias pattern');
+  card.scrollIntoView({ behavior: 'smooth' });
+  try {
+    var result = await callClaude(
+      'You are an AI behavioral finance coach using the Chamath framework. The machine\'s edge is zero emotion. Identify bias patterns and help investors think like the machine. Be direct — not validating.',
+      'Investor wrote: "' + text + '"\n\n### Biases Detected\n### What the Machine Would Do Instead\n### Specific Action to Override This Bias\n### Medallion Principle That Applies\n\nBe direct and slightly confrontational. ~270 words.'
+    );
+    out.innerHTML = formatAI(result);
+  } catch(e) {
+    out.innerHTML = '<p style="color:var(--red);font-size:12px">' + e.message + '</p>';
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+/* ═══════════════════════════════════════════
+   UTILITIES
+═══════════════════════════════════════════ */
+function solo(el) {
+  var parent = el.closest('.chip-group');
+  if (!parent) return;
+  parent.querySelectorAll('.chip').forEach(function(c){ c.classList.remove('active'); });
+  el.classList.add('active');
+}
+
+function updateHomeStats() {
+  var el = document.getElementById('homePortCount');
+  if (el) el.textContent = APP.portfolios.length;
+}
+
+function sleep(ms) { return new Promise(function(r){ setTimeout(r, ms); }); }
+
+function copyEl(id) {
+  var el = document.getElementById(id);
+  if (!el) return;
+  navigator.clipboard.writeText(el.innerText || '').then(function(){ toast('Copied to clipboard'); });
+}
+
+var _toastTimer;
+function toast(msg) {
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 2800);
+}
+
+/* ═══════════════════════════════════════════
+   KEYBOARD + INIT
+═══════════════════════════════════════════ */
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Enter' && e.target.id === 'analyzeInput') runAnalysis();
+  if (e.key === 'Enter' && e.target.id === 'wlInput')      addToWatchlist();
+});
+
+window.addEventListener('DOMContentLoaded', function() {
+  updateHomeStats();
+  renderSavedPortfolios();
+  renderWatchlist();
+  loadBrief(false);
+});
+</script>
+</body>
+</html>
